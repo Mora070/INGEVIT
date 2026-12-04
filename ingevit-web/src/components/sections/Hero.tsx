@@ -1,8 +1,12 @@
 export default function Hero() {
+  const videoSrc = window.matchMedia("(max-width: 767px)").matches
+    ? "https://ingevit-360-storage.s3.us-east-2.amazonaws.com/marketing/videos/hero-ingevi-mobile.mp4"
+    : "/videos/hero-ingevi.mp4";
+
   return (
     <section id="inicio" className="hero-intro relative isolate overflow-hidden">
       <video className="hero-background-video pointer-events-none absolute inset-0 h-full w-full object-cover object-center" autoPlay muted loop playsInline preload="none" aria-hidden="true">
-        <source src="/videos/hero-ingevi.mp4" type="video/mp4" />
+        <source src={videoSrc} type="video/mp4" />
       </video>
       <div aria-hidden="true" className="hero-wash pointer-events-none absolute inset-0" />
       <div className="site-container relative z-10">
