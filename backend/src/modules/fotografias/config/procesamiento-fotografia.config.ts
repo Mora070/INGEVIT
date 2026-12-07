@@ -8,7 +8,7 @@ const BYTES_POR_MIB = 1024 * 1024;
 
 /** Límite del archivo original recibido: requisito acordado. */
 export const MAX_BYTES_FOTOGRAFIA_ORIGINAL =
-  20 * BYTES_POR_MIB;
+  50 * BYTES_POR_MIB;
 
 /**
  * Máximo objetivo de la versión optimizada.

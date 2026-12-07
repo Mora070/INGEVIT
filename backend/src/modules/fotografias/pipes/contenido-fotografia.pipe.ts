@@ -39,7 +39,7 @@ export class ContenidoFotografiaPipe
     // Exactamente 20 MiB está permitido; cualquier byte adicional no.
     if (archivo.buffer.length > MAX_BYTES_FOTOGRAFIA_ORIGINAL) {
       throw new PayloadTooLargeException(
-        'La fotografía no puede superar 20 MiB.',
+        'La fotografía no puede superar 50 MiB.',
       );
     }
 
