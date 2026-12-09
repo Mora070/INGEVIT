@@ -394,6 +394,42 @@ function formatearFechaHora(
   );
 }
 
+const FOTOS_POR_PAGINA = 12; // múltiplo de 3 por la grilla
+
+/**
+ * Trae TODAS las fotografías del proyecto,
+ * recorriendo todas las páginas del backend.
+ */
+async function listarTodasLasFotografias(
+  idProyecto: string,
+): Promise<FotografiaProyecto[]> {
+  const primera = await listarFotografiasProyecto(idProyecto, {
+    pagina: 1,
+    limite: 50,
+  });
+
+  if (primera.total_paginas <= 1) {
+    return primera.fotografias;
+  }
+
+  const restantes = await Promise.all(
+    Array.from(
+      { length: primera.total_paginas - 1 },
+      (_, indice) =>
+        listarFotografiasProyecto(idProyecto, {
+          pagina: indice + 2,
+          limite: 50,
+        }),
+    ),
+  );
+
+  return [
+    ...primera.fotografias,
+    ...restantes.flatMap((respuesta) => respuesta.fotografias),
+  ];
+}
+
+
 export function ProjectDetailPage({
   idProyecto,
   idUsuarioActual,
@@ -445,6 +481,8 @@ export function ProjectDetailPage({
   const [fechaHastaFotografias, setFechaHastaFotografias] =
     useState('');
 
+  const [paginaFotografias, setPaginaFotografias] = useState(1);
+  
   const [filtroFechaResumen, setFiltroFechaResumen] =
     useState<'todas' | 'hoy' | '7dias' | '30dias' | 'personalizado'>(
       'todas',
@@ -906,27 +944,13 @@ export function ProjectDetailPage({
       );
 
       try {
-        const respuesta =
-          await listarFotografiasProyecto(
-            idProyecto,
-            {
-              pagina:
-                1,
+        const todas = await listarTodasLasFotografias(idProyecto);
 
-              limite:
-                50,
-            },
-          );
-
-        if (
-          !activa
-        ) {
+        if (!activa) {
           return;
         }
 
-        setFotografias(
-          respuesta.fotografias,
-        );
+        setFotografias(todas);
       } catch (
       errorObtenido
       ) {
@@ -1121,6 +1145,14 @@ export function ProjectDetailPage({
     };
   }, [
     idProyecto,
+  ]);
+
+  useEffect(() => {
+    setPaginaFotografias(1);
+  }, [
+    filtroFechaFotografias,
+    fechaDesdeFotografias,
+    fechaHastaFotografias,
   ]);
 
   /*
@@ -1326,31 +1358,13 @@ export function ProjectDetailPage({
 
     async function actualizarFotografias() {
       try {
-        const respuesta =
-          await listarFotografiasProyecto(
-            idProyecto,
-            {
-              pagina:
-                1,
+        const todas = await listarTodasLasFotografias(idProyecto);
 
-              limite:
-                50,
-            },
-          );
-
-        if (
-          !activo
-        ) {
+        if (!activo) {
           return;
         }
 
-        setFotografias(
-          respuesta.fotografias,
-        );
-
-        setErrorFotografias(
-          null,
-        );
+        setFotografias(todas);
       } catch {
         /*
          * No mostramos un error nuevo por una actualización
@@ -2188,6 +2202,22 @@ export function ProjectDetailPage({
     filtroFechaFotografias,
     fechaDesdeFotografias,
     fechaHastaFotografias,
+  );
+
+  const totalPaginasFotografias = Math.max(
+    1,
+    Math.ceil(fotografiasFiltradas.length / FOTOS_POR_PAGINA),
+  );
+
+  // Evita quedar en una página inexistente (p. ej. al eliminar fotos).
+  const paginaFotografiasActual = Math.min(
+    paginaFotografias,
+    totalPaginasFotografias,
+  );
+
+  const fotografiasPagina = fotografiasFiltradas.slice(
+    (paginaFotografiasActual - 1) * FOTOS_POR_PAGINA,
+    paginaFotografiasActual * FOTOS_POR_PAGINA,
   );
 
   const fotografiasResumenFiltradas = filtrarFotografiasPorFecha(
@@ -3215,6 +3245,7 @@ export function ProjectDetailPage({
         {seccionActiva ===
           'fotografias' && (
             <section
+              id="galeria-fotografias"
               className={
                 styles.card
               }
@@ -3514,7 +3545,7 @@ export function ProjectDetailPage({
                     styles.galleryGrid
                   }
                 >
-                  {fotografiasFiltradas.map(
+                  {fotografiasPagina.map(
                     (
                       fotografia,
                     ) => (
@@ -3781,6 +3812,96 @@ export function ProjectDetailPage({
                     ),
                   )}
                 </div>
+              )}
+
+
+              {/* PAGINACIÓN DE FOTOGRAFÍAS */}
+              {!cargandoFotografias && totalPaginasFotografias > 1 && (
+                <nav
+                  aria-label="Paginación de fotografías"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexWrap: 'wrap',
+                    gap: '16px',
+                    padding: '24px 22px 28px',
+                  }}
+                >
+                  <button
+                    type="button"
+                    disabled={paginaFotografiasActual === 1}
+                    onClick={() => {
+                      setPaginaFotografias(paginaFotografiasActual - 1);
+
+                      document
+                        .getElementById('galeria-fotografias')
+                        ?.scrollIntoView({
+                          behavior: 'smooth',
+                          block: 'start',
+                        });
+                    }}
+                    style={{
+                      padding: '10px 18px',
+                      border: '1px solid #f97316',
+                      borderRadius: '9px',
+                      backgroundColor: '#ffffff',
+                      color: '#ea580c',
+                      fontSize: '13px',
+                      fontWeight: 600,
+                      cursor:
+                        paginaFotografiasActual === 1
+                          ? 'not-allowed'
+                          : 'pointer',
+                      opacity: paginaFotografiasActual === 1 ? 0.4 : 1,
+                    }}
+                  >
+                    ← Anterior
+                  </button>
+
+                  <span style={{ fontSize: '13px', color: '#64748b' }}>
+                    Página {paginaFotografiasActual} de{' '}
+                    {totalPaginasFotografias}
+                    {' · '}
+                    {fotografiasFiltradas.length} fotografías
+                  </span>
+
+                  <button
+                    type="button"
+                    disabled={
+                      paginaFotografiasActual === totalPaginasFotografias
+                    }
+                    onClick={() => {
+                      setPaginaFotografias(paginaFotografiasActual + 1);
+
+                      document
+                        .getElementById('galeria-fotografias')
+                        ?.scrollIntoView({
+                          behavior: 'smooth',
+                          block: 'start',
+                        });
+                    }}
+                    style={{
+                      padding: '10px 18px',
+                      border: '1px solid #f97316',
+                      borderRadius: '9px',
+                      backgroundColor: '#f97316',
+                      color: '#ffffff',
+                      fontSize: '13px',
+                      fontWeight: 600,
+                      cursor:
+                        paginaFotografiasActual === totalPaginasFotografias
+                          ? 'not-allowed'
+                          : 'pointer',
+                      opacity:
+                        paginaFotografiasActual === totalPaginasFotografias
+                          ? 0.4
+                          : 1,
+                    }}
+                  >
+                    Siguiente →
+                  </button>
+                </nav>
               )}
             </section>
           )}
